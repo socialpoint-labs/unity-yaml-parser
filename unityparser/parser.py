@@ -1,5 +1,6 @@
 from yaml.events import StreamEndEvent, DocumentStartEvent, MappingEndEvent
 from yaml.parser import Parser as YamlParser, ParserError
+from yaml.tokens import BlockMappingStartToken, FlowMappingStartToken
 from yaml.tokens import DocumentEndToken, StreamEndToken, DocumentStartToken, StreamStartToken, KeyToken, ValueToken, BlockEndToken
 
 
@@ -60,7 +61,12 @@ class Parser(YamlParser):
         # UNITY: https://github.com/socialpoint-labs/unity-yaml-parser/issues/32
         if not self.check_token(BlockEndToken) and not self.parsing_inverted_scalar:
             if self.check_token(ValueToken):
-                self.get_token()
+                token = self.get_token()
+                if self.check_token(BlockMappingStartToken, FlowMappingStartToken):
+                    # A nested mapping is the value of an empty key, not an inverted scalar.
+                    self.states.append(self.parse_block_mapping_key)
+                    self.state = self.parse_block_node_or_indentless_sequence
+                    return self.process_empty_scalar(token.start_mark)
                 self.parsing_inverted_scalar = True
                 self.states.append(self.parse_block_mapping_value)
                 return self.parse_block_node_or_indentless_sequence()
